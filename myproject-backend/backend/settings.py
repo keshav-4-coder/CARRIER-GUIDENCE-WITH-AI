@@ -1,4 +1,5 @@
 import os
+import secrets
 from datetime import timedelta
 from pathlib import Path
 
@@ -15,9 +16,14 @@ def env_list(name):
     return [item.strip() for item in os.getenv(name, '').split(',') if item.strip()]
 
 
-DEBUG = os.getenv('DEBUG', 'False').lower() == 'true'
+# Render sets RENDER by itself. Debug pages show settings to strangers, so they stay off there whatever DEBUG says.
+ON_RENDER = os.getenv('RENDER') == 'true'
+DEBUG = os.getenv('DEBUG', 'False').lower() == 'true' and not ON_RENDER
 
 SECRET_KEY = os.getenv('DJANGO_SECRET_KEY') or os.getenv('SECRET_KEY')
+if not SECRET_KEY and ON_RENDER:
+    # Safe, but everyone is signed out whenever the site restarts. Set DJANGO_SECRET_KEY to avoid that.
+    SECRET_KEY = secrets.token_urlsafe(50)
 if not SECRET_KEY:
     if not DEBUG:
         raise ImproperlyConfigured('Set DJANGO_SECRET_KEY before running with DEBUG off.')
