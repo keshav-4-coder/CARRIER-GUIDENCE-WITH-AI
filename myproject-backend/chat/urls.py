@@ -1,8 +1,9 @@
-# chat/urls.py
-from django.urls import path
-from . import views
+from django.urls import include, path
+from rest_framework.routers import SimpleRouter
 
-urlpatterns = [
-    path('chat/', views.chatbot_api, name='chatbot_api'),      # → /chat/api/chat/
-    path('clear/', views.clear_chat, name='clear_chat'),       # → /chat/api/clear/
-]
+from .views import ConversationView, RoadmapViewSet
+
+router = SimpleRouter()
+router.register('roadmaps', RoadmapViewSet, basename='roadmap')
+
+urlpatterns = [path('', ConversationView.as_view()), path('', include(router.urls))]

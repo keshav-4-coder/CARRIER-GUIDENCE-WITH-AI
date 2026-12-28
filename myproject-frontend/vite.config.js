@@ -1,11 +1,9 @@
-// myproject-frontend/vite.config.js
-import { defineConfig } from 'vite';
-import react from '@vitejs/plugin-react'; // Adjust if using Vue/Svelte
+import { defineConfig } from 'vite'
+import react from '@vitejs/plugin-react'
 
-export default defineConfig({
+// Django serves the finished site from /static/. While developing, Vite passes API calls to Django.
+export default defineConfig(({ command }) => ({
   plugins: [react()],
-  base: '/static/', // Ensure assets are prefixed with /static/
-  build: {
-    outDir: 'dist',
-  },
-});
+  base: command === 'build' ? '/static/' : '/',
+  server: { proxy: { '/api': 'http://127.0.0.1:8000' } },
+}))

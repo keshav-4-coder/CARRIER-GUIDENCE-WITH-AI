@@ -1,24 +1,17 @@
-from django.urls import path
+from django.urls import include, path
+from rest_framework.routers import SimpleRouter
+
 from . import views
 
-app_name = 'accounts'
+router = SimpleRouter()
+router.register('users', views.AdminUserViewSet, basename='user')
 
 urlpatterns = [
-    # Authentication endpoints
-    path('register/', views.register_user, name='register'),
-    path('login/', views.login_user, name='login'),
-    path('logout/', views.logout_user, name='logout'),
-    path('google-auth/', views.google_auth, name='google-auth'),
-    
-    # User profile endpoints
-    path('profile/', views.get_user_profile, name='profile'),
-    path('profile/update/', views.update_user_profile, name='update-profile'),
-    path('change-password/', views.change_password, name='change-password'),
-    
-    # Admin endpoints
-    path('admin/users/', views.list_all_users, name='list-users'),
-    path('admin/users/<int:user_id>/', views.get_user_detail, name='user-detail'),
-    path('admin/users/<int:user_id>/update/', views.update_user, name='update-user'),
-    path('admin/users/<int:user_id>/delete/', views.delete_user, name='delete-user'),
-    path('admin/users/<int:user_id>/toggle-status/', views.toggle_user_status, name='toggle-user-status'),
+    path('register/', views.RegisterView.as_view()),
+    path('login/', views.LoginView.as_view()),
+    path('google/', views.GoogleView.as_view()),
+    path('logout/', views.LogoutView.as_view()),
+    path('profile/', views.ProfileView.as_view()),
+    path('password/', views.PasswordView.as_view()),
+    path('', include(router.urls)),
 ]

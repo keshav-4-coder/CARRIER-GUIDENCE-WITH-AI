@@ -1,11 +1,9 @@
-from django.urls import path, include
-from rest_framework.routers import DefaultRouter
-from .views import MentorViewSet, BookingViewSet
+from rest_framework.routers import SimpleRouter
 
-router = DefaultRouter()
-router.register(r'mentors', MentorViewSet, basename='mentor')
-router.register(r'bookings', BookingViewSet, basename='booking')
+from .views import BookingViewSet, MentorViewSet
 
-urlpatterns = [
-    path('', include(router.urls)),
-]
+router = SimpleRouter()
+router.register('mentors', MentorViewSet, basename='mentor')
+router.register('bookings', BookingViewSet, basename='booking')
+
+urlpatterns = router.urls

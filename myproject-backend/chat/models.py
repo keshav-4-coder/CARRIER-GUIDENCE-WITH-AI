@@ -1,53 +1,40 @@
-# Create file: check_models.py
-# Run: python check_models.py
+from django.conf import settings
+from django.db import models
 
-import os
-from dotenv import load_dotenv
-from anthropic import Anthropic
 
-load_dotenv()
+class Message(models.Model):
+    """One turn of a student's conversation with the AI mentor."""
 
-api_key = os.getenv('ANTHROPIC_API_KEY')
+    class Role(models.TextChoices):
+        STUDENT = 'user', 'Student'
+        MENTOR = 'assistant', 'Mentor'
 
-if not api_key:
-    print("❌ API key not found!")
-    exit()
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='messages')
+    role = models.CharField(max_length=10, choices=Role)
+    text = models.TextField()
+    roadmap = models.JSONField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
 
-print("Testing different Claude models...\n")
+    class Meta:
+        ordering = ['created_at', 'id']
 
-# List of models to test
-models_to_test = [
-    "claude-3-5-sonnet-20241022",
-    "claude-3-5-sonnet",
-    "claude-3-sonnet-20240229",
-    "claude-3-haiku-20240307",
-    "claude-opus-4-1-20250805",
-    "claude-3-opus-20250219",
-]
+    def __str__(self):
+        return f'{self.get_role_display()}: {self.text[:60]}'
 
-client = Anthropic(api_key=api_key)
 
-for model in models_to_test:
-    try:
-        print(f"Testing: {model}...", end=" ")
-        response = client.messages.create(
-            model=model,
-            max_tokens=10,
-            messages=[
-                {"role": "user", "content": "say hi"}
-            ]
-        )
-        print(f"✅ WORKS!")
-        print(f"   Response: {response.content[0].text}\n")
-        
-    except Exception as e:
-        error_msg = str(e)
-        if "not_found" in error_msg or "404" in error_msg:
-            print(f"❌ Not found")
-        else:
-            print(f"❌ Error: {error_msg[:50]}")
-        print()
+class Roadmap(models.Model):
+    """The roadmap a student is following. They keep one per career."""
 
-print("\n" + "="*50)
-print("Use the model marked ✅ WORKS in your code")
-print("="*50)
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='roadmaps')
+    career = models.CharField(max_length=120)
+    content = models.JSONField()
+    done_steps = models.JSONField(default=list, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['-updated_at']
+        constraints = [models.UniqueConstraint(fields=['user', 'career'], name='one_roadmap_per_career')]
+
+    def __str__(self):
+        return f'{self.career} for {self.user}'

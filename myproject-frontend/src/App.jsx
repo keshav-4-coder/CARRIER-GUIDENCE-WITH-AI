@@ -1,124 +1,80 @@
-import React, { Suspense, lazy } from "react";
-import { BrowserRouter as Router, Routes, Route, useLocation, Navigate, Link } from "react-router-dom";
-import { AuthProvider } from './context/AuthContext.jsx';
-import { GoogleOAuthProvider } from '@react-oauth/google';
+import { useEffect } from 'react'
+import { Link, NavLink, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
+import { Private, useAuth } from './auth.jsx'
+import About from './pages/About.jsx'
+import Admin from './pages/Admin.jsx'
+import Dashboard from './pages/Dashboard.jsx'
+import Landing from './pages/Landing.jsx'
+import MentorChat from './pages/MentorChat.jsx'
+import Mentors from './pages/Mentors.jsx'
+import Profile from './pages/Profile.jsx'
+import SignIn from './pages/SignIn.jsx'
 
-// Lazy-loaded pages
-const LandingPage = lazy(() => import("./Pages/LandingPage"));
-const Mentors = lazy(() => import("./Pages/Mentors"));
-const About = lazy(() => import("./Pages/About"));
-const AdminLogin = lazy(() => import("./Pages/AdminLogin"));
-const MentorAdmin = lazy(() => import("./Pages/MentorAdmin"));
-const Assessment = lazy(() => import("./Pages/Assessment"));
-
-// Auth pages
-const Login = lazy(() => import("./Components/Login"));
-const Register = lazy(() => import("./Components/Register"));
-const UserAdmin = lazy(() => import("./Components/UserAdmin"));
-const Profile = lazy(() => import("./Components/Profile"));
-const UserDashboard = lazy(() => import("./Components/UserDashboard"));
-
-// Shared components
-import Navbar from "./Components/Navbar";
-import Footer from "./Components/Footer";
-
-import "./styles/index.css";
-
-const GOOGLE_CLIENT_ID = import.meta.env.VITE_GOOGLE_CLIENT_ID || "YOUR_GOOGLE_CLIENT_ID_HERE";
-
-const Loader = () => (
-  <div className="fixed inset-0 flex justify-center items-center bg-black/80 z-50 text-cyan-400 text-xl font-bold">
-    Loading...
-  </div>
-);
-
-// Public route
-function PublicRoute({ element }) {
-  const token = localStorage.getItem('accessToken');
-  if (token) {
-    const user = JSON.parse(localStorage.getItem('user') || 'null');
-    return user?.is_staff ? <Navigate to="/admin/dashboard" replace /> : <Navigate to="/dashboard" replace />;
-  }
-  return element;
-}
-
-// Protected route
-function ProtectedRoute({ element, requireAdmin = false }) {
-  const user = JSON.parse(localStorage.getItem('user') || 'null');
-  const token = localStorage.getItem('accessToken');
-  if (!token || !user) return <Navigate to="/login" replace />;
-  if (requireAdmin && !user.is_staff) return <Navigate to="/dashboard" replace />;
-  return element;
-}
-
-// Legacy mentor admin route
-function ProtectedAdminRoute({ element }) {
-  const isAdminAuthenticated = localStorage.getItem("adminToken");
-  return isAdminAuthenticated ? element : <Navigate to="/admin/login" replace />;
-}
-
-// Layout component
-function Layout() {
-  const location = useLocation();
-
-  const hideFooterRoutes = [
-    "/assessment", "/mentor/admin", "/admin/login",
-    "/login", "/register", "/admin/users",
-    "/admin/dashboard", "/dashboard", "/profile"
-  ];
-  const shouldHideFooter = hideFooterRoutes.includes(location.pathname);
-
-  const hideNavbarRoutes = [
-    "/mentor/admin", "/admin/login", "/login", "/register",
-    "/admin/users", "/admin/dashboard", "/profile", "/dashboard"
-  ];
-  const shouldHideNavbar = hideNavbarRoutes.includes(location.pathname);
-
+function Header() {
+  const { user, leave } = useAuth()
+  const navigate = useNavigate()
   return (
-    <div className="font-sans min-h-screen flex flex-col bg-black text-white">
-      {!shouldHideNavbar && <Navbar />}
-      <main className="flex-grow relative">
-        <Suspense fallback={<Loader />}>
-          <Routes>
-            {/* Public */}
-            <Route path="/" element={<LandingPage />} />
-            <Route path="/mentors" element={<Mentors />} />
-            <Route path="/about" element={<About />} />
+    <header className="top">
+      <Link to="/" className="brand">
+        <img src={`${import.meta.env.BASE_URL}mark.svg`} alt="" width="30" height="30" />
+        PathFinders
+      </Link>
+      <nav aria-label="Main">
+        <NavLink to="/assessment">AI mentor</NavLink>
+        <NavLink to="/mentors">People</NavLink>
+        {user ? (
+          <>
+            <NavLink to="/dashboard">My trails</NavLink>
+            {user.is_staff && <NavLink to="/manage">Manage</NavLink>}
+            <NavLink to="/profile">{user.first_name || 'Profile'}</NavLink>
+            <button type="button" className="plain" onClick={() => leave().then(() => navigate('/'))}>
+              Sign out
+            </button>
+          </>
+        ) : (
+          <>
+            <NavLink to="/about">About</NavLink>
+            <NavLink to="/login">Sign in</NavLink>
+          </>
+        )}
+      </nav>
+    </header>
+  )
+}
 
-            {/* Auth */}
-            <Route path="/login" element={<PublicRoute element={<Login />} />} />
-            <Route path="/register" element={<PublicRoute element={<Register />} />} />
-
-            {/* User Protected */}
-            <Route path="/dashboard" element={<ProtectedRoute element={<UserDashboard />} />} />
-            <Route path="/profile" element={<ProtectedRoute element={<Profile />} />} />
-            <Route path="/assessment" element={<ProtectedRoute element={<Assessment userProfile={{name:"Alice", interests:"Web Development", course:"Computer Science"}} />} />} />
-
-            {/* Admin */}
-            <Route path="/admin/login" element={<AdminLogin />} />
-            <Route path="/admin/dashboard" element={<ProtectedRoute requireAdmin={true} element={<UserAdmin />} />} />
-            <Route path="/mentor/admin" element={<ProtectedAdminRoute element={<MentorAdmin />} />} />
-
-            {/* 404 */}
-            <Route path="*" element={<div className="p-8 text-center text-red-400">404 - Page Not Found</div>} />
-          </Routes>
-        </Suspense>
+export default function App() {
+  const { pathname } = useLocation()
+  useEffect(() => {
+    window.scrollTo(0, 0)
+  }, [pathname])
+  return (
+    <>
+      <Header />
+      <main>
+        <Routes>
+          <Route path="/" element={<Landing />} />
+          <Route path="/about" element={<About />} />
+          <Route path="/mentors" element={<Mentors />} />
+          <Route path="/login" element={<SignIn key="in" />} />
+          <Route path="/register" element={<SignIn key="up" registering />} />
+          <Route path="/assessment" element={<Private><MentorChat /></Private>} />
+          <Route path="/dashboard" element={<Private><Dashboard /></Private>} />
+          <Route path="/profile" element={<Private><Profile /></Private>} />
+          <Route path="/manage" element={<Private staff><Admin /></Private>} />
+          <Route
+            path="*"
+            element={
+              <section className="page narrow">
+                <h1>This trail doesn’t go anywhere</h1>
+                <p>The page may have moved. <Link to="/">Go back to the start</Link>.</p>
+              </section>
+            }
+          />
+        </Routes>
       </main>
-      {!shouldHideFooter && <Footer />}
-    </div>
-  );
+      <footer>
+        <p>PathFinders is a student project from Kathmandu. <Link to="/about">Meet the team</Link></p>
+      </footer>
+    </>
+  )
 }
-
-function App() {
-  return (
-    <GoogleOAuthProvider clientId={GOOGLE_CLIENT_ID}>
-      <AuthProvider>
-        <Router>
-          <Layout />
-        </Router>
-      </AuthProvider>
-    </GoogleOAuthProvider>
-  );
-}
-
-export default App;
