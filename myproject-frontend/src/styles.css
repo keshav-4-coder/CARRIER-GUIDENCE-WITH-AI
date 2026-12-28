@@ -85,8 +85,9 @@ footer p { margin-inline: auto; }
 .hero .passed .blaze { background: linear-gradient(#fff 50%, var(--red) 50%); }
 .ways { display: grid; gap: 28px 48px; }
 .ways > div { display: grid; gap: 8px; align-content: start; }
-.team { display: grid; gap: 28px; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); }
-.team img { width: 100%; max-width: 260px; aspect-ratio: 1; object-fit: cover; object-position: top; border-radius: 12px; margin-bottom: 12px; background: var(--sky); }
+.runner { display: flex; flex-wrap: wrap; gap: 20px; align-items: center; }
+.runner img { width: 120px; height: 120px; object-fit: cover; object-position: top; border-radius: 12px; background: var(--sky); }
+.runner p { flex: 1 1 260px; margin: 0; }
 
 /* Forms */
 form { display: grid; gap: 18px; justify-items: start; }

@@ -73,7 +73,7 @@ export default function App() {
         </Routes>
       </main>
       <footer>
-        <p>PathFinders is a student project from Kathmandu. <Link to="/about">Meet the team</Link></p>
+        <p>Updated and run by Keshav Thapa, Kathmandu. <Link to="/about">About this site</Link></p>
       </footer>
     </>
   )

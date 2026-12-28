@@ -95,6 +95,6 @@ myproject-frontend/src/
 - The mentor can be wrong about fees, dates and cut-off marks. It says so and tells students to check.
 - Mentors do not have their own sign-in yet. Staff confirm sessions for them.
 
-## Team
+## Who runs it
 
-Keshav Thapa (full stack), Aashish Shrestha (AI and language processing), Bidhan K.C. (backend)
+[Keshav Thapa](https://github.com/keshav-4-coder). It began as a university group project of three, where he was the full-stack developer. He updates and runs it now.
