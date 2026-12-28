@@ -163,7 +163,7 @@ SIMPLE_JWT = {
 CORS_ALLOWED_ORIGINS = env_list('CORS_ALLOWED_ORIGINS')
 
 GEMINI_API_KEY = secret('GEMINI_API_KEY', also='apikey')
-GEMINI_MODELS = [m.strip() for m in (os.getenv('GEMINI_MODELS') or 'gemini-3.8-flash,gemini-3.1-flash-lite').split(',')]
+GEMINI_MODELS = [m.strip() for m in (os.getenv('GEMINI_MODELS') or 'gemini-3.1-flash-lite,gemini-3.8-flash').split(',')]
 ANTHROPIC_API_KEY = secret('ANTHROPIC_API_KEY')
 MENTOR_MODEL = os.getenv('MENTOR_MODEL') or 'claude-haiku-5-5'
 GOOGLE_CLIENT_ID = os.getenv('GOOGLE_CLIENT_ID', '')

@@ -107,7 +107,7 @@ def _ask_gemini(messages, about):
 
     client = genai.Client(
         api_key=settings.GEMINI_API_KEY,
-        http_options=types.HttpOptions(timeout=60_000, retry_options=types.HttpRetryOptions(attempts=2)),
+        http_options=types.HttpOptions(timeout=40_000, retry_options=types.HttpRetryOptions(attempts=1)),
     )
     contents = [
         types.Content(role='user' if m['role'] == 'user' else 'model', parts=[types.Part.from_text(text=m['content'])])
