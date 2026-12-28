@@ -19,7 +19,7 @@ Career guidance for students in Nepal. Talk to an AI mentor, get a step-by-step 
 
 ## Built with
 
-React 19 and Vite. Django 5.2, Django REST Framework and JWT sign-in. The Claude API for the mentor. SQLite on your computer, PostgreSQL online.
+React 19 and Vite. Django 5.2, Django REST Framework and JWT sign-in. The Gemini API or the Claude API for the mentor. SQLite on your computer, PostgreSQL online.
 
 ## Run it
 
@@ -30,7 +30,7 @@ cd myproject-backend
 python -m venv venv
 source venv/bin/activate        # Windows: venv\Scripts\activate
 pip install -r requirements.txt
-cp .env.example .env            # then add your ANTHROPIC_API_KEY
+cp .env.example .env            # then add your GEMINI_API_KEY or ANTHROPIC_API_KEY
 python manage.py migrate
 python manage.py seed_demo      # example mentors
 python manage.py createsuperuser
@@ -62,7 +62,7 @@ Two free accounts are enough: [Neon](https://neon.com) for the database and [Ren
 
 1. In Neon, create a project and copy its connection string. It starts with `postgresql://`.
 2. In Render, create a Blueprint from this repository. It reads `render.yaml`.
-3. When asked, paste the connection string as `DATABASE_URL`, and add your `ANTHROPIC_API_KEY`. `GOOGLE_CLIENT_ID` is optional.
+3. When asked, paste the connection string as `DATABASE_URL`, and add your `GEMINI_API_KEY` (free plan) or `ANTHROPIC_API_KEY`. One is enough, and Gemini is used first. `GOOGLE_CLIENT_ID` is optional.
 
 Render has free databases too, but they are deleted after about a month.
 

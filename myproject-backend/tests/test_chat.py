@@ -2,6 +2,7 @@ from types import SimpleNamespace
 from unittest.mock import patch
 
 from django.test import override_settings
+from google.genai import errors
 
 from chat import mentor
 from chat.models import Message, Roadmap
@@ -68,14 +69,15 @@ class ChatTests(Case):
         self.assertEqual((codes[14], codes[15]), (201, 429))
 
 
+@override_settings(GEMINI_API_KEY='')
 class MentorTests(Case):
     def test_without_a_key_it_says_so(self):
-        with override_settings(ANTHROPIC_API_KEY=''), self.assertRaises(mentor.MentorError) as caught:
+        with override_settings(ANTHROPIC_API_KEY='', GEMINI_API_KEY=''), self.assertRaises(mentor.MentorError) as caught:
             mentor.ask([{'role': 'user', 'content': 'Hi'}])
         self.assertEqual(caught.exception.status, 503)
 
     @override_settings(ANTHROPIC_API_KEY='test')
-    @patch('chat.mentor.anthropic.Anthropic')
+    @patch('anthropic.Anthropic')
     def test_long_history_is_trimmed_to_start_with_the_student(self, client):
         client().messages.parse.return_value = SimpleNamespace(stop_reason='end_turn', parsed_output=reply())
         history = [{'role': 'user' if i % 2 == 0 else 'assistant', 'content': str(i)} for i in range(31)]
@@ -85,10 +87,52 @@ class MentorTests(Case):
         self.assertLessEqual(len(sent), mentor.HISTORY_LIMIT)
 
     @override_settings(ANTHROPIC_API_KEY='test')
-    @patch('chat.mentor.anthropic.Anthropic')
+    @patch('anthropic.Anthropic')
     def test_refusals_and_cut_off_answers_are_explained(self, client):
         for reason, status in (('refusal', 422), ('max_tokens', 502)):
             client().messages.parse.return_value = SimpleNamespace(stop_reason=reason, parsed_output=None)
             with self.assertRaises(mentor.MentorError) as caught:
                 mentor.ask([{'role': 'user', 'content': 'Hi'}])
             self.assertEqual(caught.exception.status, status)
+
+
+@override_settings(GEMINI_API_KEY='test', ANTHROPIC_API_KEY='test', GEMINI_MODELS=['first', 'second'])
+@patch('google.genai.Client')
+class GeminiTests(Case):
+    HI = [{'role': 'assistant', 'content': 'old'}, {'role': 'user', 'content': 'Hi'}, {'role': 'assistant', 'content': 'Hello'},
+          {'role': 'user', 'content': 'I like maths'}]
+
+    def test_is_used_first_and_gets_the_conversation(self, client):
+        generate = client().models.generate_content
+        generate.return_value.text = reply('What else?', ROADMAP).model_dump_json()
+        with patch('anthropic.Anthropic') as claude:
+            answer = mentor.ask(self.HI, 'Sita')
+        claude.assert_not_called()
+        self.assertEqual((answer.message, answer.roadmap.career), ('What else?', 'Data analyst'))
+        sent = generate.call_args.kwargs
+        self.assertEqual([c.role for c in sent['contents']], ['user', 'model', 'user'])
+        self.assertIn('Sita', sent['config'].system_instruction)
+
+    def test_uses_the_next_model_when_one_runs_out(self, client):
+        good = SimpleNamespace(text=reply('Hi').model_dump_json())
+        generate = client().models.generate_content
+        generate.side_effect = [errors.ClientError(429, {}), good]
+        self.assertEqual(mentor.ask(self.HI).message, 'Hi')
+        self.assertEqual([c.kwargs['model'] for c in generate.call_args_list], ['first', 'second'])
+        generate.side_effect = errors.ClientError(429, {})
+        self.assertEqual(self.status(), 503)
+
+    def test_problems_are_explained(self, client):
+        generate = client().models.generate_content
+        for problem, status in ((errors.ClientError(400, {}), 503), (errors.ServerError(500, {}), 502)):
+            generate.side_effect = problem
+            self.assertEqual(self.status(), status)
+        generate.side_effect = None
+        for blocked, status in (('SAFETY', 422), (None, 502)):
+            generate.return_value = SimpleNamespace(text=None, prompt_feedback=SimpleNamespace(block_reason=blocked))
+            self.assertEqual(self.status(), status)
+
+    def status(self):
+        with self.assertRaises(mentor.MentorError) as caught:
+            mentor.ask(self.HI)
+        return caught.exception.status

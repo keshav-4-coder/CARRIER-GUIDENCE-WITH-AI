@@ -143,6 +143,8 @@ SIMPLE_JWT = {
 # The website and the API share one address, so other sites need no access by default.
 CORS_ALLOWED_ORIGINS = env_list('CORS_ALLOWED_ORIGINS')
 
+GEMINI_API_KEY = os.getenv('GEMINI_API_KEY', '')
+GEMINI_MODELS = [m.strip() for m in (os.getenv('GEMINI_MODELS') or 'gemini-3.8-flash,gemini-3.1-flash-lite').split(',')]
 ANTHROPIC_API_KEY = os.getenv('ANTHROPIC_API_KEY', '')
 MENTOR_MODEL = os.getenv('MENTOR_MODEL') or 'claude-haiku-5-5'
 GOOGLE_CLIENT_ID = os.getenv('GOOGLE_CLIENT_ID', '')

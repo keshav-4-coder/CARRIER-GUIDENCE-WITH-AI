@@ -5,12 +5,14 @@ from django.urls import include, path, re_path
 from django.views.generic import TemplateView
 from rest_framework_simplejwt.views import TokenRefreshView
 
+from chat import mentor
+
 
 def config(request):
     """What the website needs to know before anyone signs in."""
     return JsonResponse({
         'google_client_id': settings.GOOGLE_CLIENT_ID,
-        'mentor_ready': bool(settings.ANTHROPIC_API_KEY),
+        'mentor_ready': mentor.ready(),
     })
 
 

@@ -1,11 +1,10 @@
-"""Talks to Claude. Nothing else in the project knows how the AI is called."""
+"""Talks to Gemini or Claude. Nothing else in the project knows how the AI is called."""
 
 import json
 import logging
 
-import anthropic
 from django.conf import settings
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, ValidationError
 
 from .careers import CAREERS
 
@@ -72,44 +71,103 @@ starting point and adapt them:
 """ + json.dumps(CAREERS, ensure_ascii=False)
 
 
+def ready():
+    return bool(settings.GEMINI_API_KEY or settings.ANTHROPIC_API_KEY)
+
+
 def ask(history, student_name=''):
     """Send the conversation so far and return a Reply.
 
     history is a list of {'role', 'content'} that ends with the student's newest message.
+    Gemini answers when it has a key, because its free plan is enough for a demo. Otherwise Claude does.
     """
-    if not settings.ANTHROPIC_API_KEY:
+    if not ready():
         raise MentorError('The AI mentor is not set up yet. The site owner needs to add an API key.', 503)
 
     recent = history[-HISTORY_LIMIT:]
     while recent and recent[0]['role'] != 'user':
         recent = recent[1:]
+    about = f"The student's first name is {student_name}." if student_name else ''
+    return (_ask_gemini if settings.GEMINI_API_KEY else _ask_claude)(recent, about)
+
+
+BUSY = 'The mentor is busy right now. Try again in a minute.'
+BAD_KEY = 'The AI mentor is not set up correctly. The site owner needs to check its key.'
+REFUSED = 'The mentor can’t help with that. Try asking about careers, study or skills.'
+NO_ANSWER = 'The mentor could not answer. Try sending that again.'
+CUT_OFF = 'The mentor could not finish that answer. Try asking a shorter question.'
+
+
+# Each library is loaded on first use. They are large, and a free server takes many seconds to read them.
+
+def _ask_gemini(messages, about):
+    import httpx2
+    from google import genai
+    from google.genai import errors, types
+
+    client = genai.Client(
+        api_key=settings.GEMINI_API_KEY,
+        http_options=types.HttpOptions(timeout=60_000, retry_options=types.HttpRetryOptions(attempts=2)),
+    )
+    contents = [
+        types.Content(role='user' if m['role'] == 'user' else 'model', parts=[types.Part.from_text(text=m['content'])])
+        for m in messages
+    ]
+    config = types.GenerateContentConfig(
+        system_instruction=f'{SYSTEM}\n\n{about}', max_output_tokens=6000,
+        response_mime_type='application/json', response_schema=Reply,
+    )
+    for model in settings.GEMINI_MODELS:
+        try:
+            response = client.models.generate_content(model=model, contents=contents, config=config)
+            break
+        except errors.ClientError as error:
+            if error.code == 429:  # The free plan counts each model separately, so try the next one
+                continue
+            logger.error('Gemini refused the request: %s', error)
+            raise MentorError(BAD_KEY, 503) from error
+        except (errors.APIError, httpx2.HTTPError) as error:
+            logger.error('Gemini request failed: %s', error)
+            raise MentorError(NO_ANSWER) from error
+    else:
+        raise MentorError(BUSY, 503)
+
+    try:
+        return Reply.model_validate_json(response.text or '')
+    except ValidationError as error:
+        blocked = response.prompt_feedback and response.prompt_feedback.block_reason
+        logger.error('No usable reply from Gemini, blocked=%s', blocked)
+        raise MentorError(*((REFUSED, 422) if blocked else (CUT_OFF,))) from error
+
+
+def _ask_claude(messages, about):
+    import anthropic
 
     system = [{'type': 'text', 'text': SYSTEM, 'cache_control': {'type': 'ephemeral'}}]
-    if student_name:
-        system.append({'type': 'text', 'text': f"The student's first name is {student_name}."})
-
+    if about:
+        system.append({'type': 'text', 'text': about})
     client = anthropic.Anthropic(api_key=settings.ANTHROPIC_API_KEY, timeout=60, max_retries=2)
     try:
         response = client.messages.parse(
             model=settings.MENTOR_MODEL,
             max_tokens=6000,
             system=system,
-            messages=recent,
+            messages=messages,
             output_config={'effort': 'low'},
             output_format=Reply,
         )
     except anthropic.AuthenticationError as error:
         logger.error('Claude rejected the API key')
-        raise MentorError('The AI mentor is not set up correctly. The site owner needs to check its key.', 503) from error
+        raise MentorError(BAD_KEY, 503) from error
     except anthropic.RateLimitError as error:
-        raise MentorError('The mentor is busy right now. Try again in a minute.', 503) from error
+        raise MentorError(BUSY, 503) from error
     except anthropic.APIError as error:
         logger.exception('Claude request failed')
-        raise MentorError('The mentor could not answer. Try sending that again.') from error
+        raise MentorError(NO_ANSWER) from error
 
     if response.stop_reason == 'refusal':
-        raise MentorError('The mentor can’t help with that. Try asking about careers, study or skills.', 422)
+        raise MentorError(REFUSED, 422)
     if response.parsed_output is None:
         logger.error('No usable reply, stop_reason=%s', response.stop_reason)
-        raise MentorError('The mentor could not finish that answer. Try asking a shorter question.')
+        raise MentorError(CUT_OFF)
     return response.parsed_output
