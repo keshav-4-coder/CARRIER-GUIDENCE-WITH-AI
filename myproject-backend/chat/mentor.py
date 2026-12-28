@@ -126,6 +126,8 @@ def _ask_gemini(messages, about):
                 continue
             logger.error('Gemini refused the request: %s', error)
             raise MentorError(BAD_KEY, 503) from error
+        except errors.ServerError as error:  # Often one model is overloaded while another is free
+            logger.error('%s is unavailable: %s', model, error)
         except (errors.APIError, httpx2.HTTPError) as error:
             logger.error('Gemini request failed: %s', error)
             raise MentorError(NO_ANSWER) from error

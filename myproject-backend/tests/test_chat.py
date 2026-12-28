@@ -116,15 +116,17 @@ class GeminiTests(Case):
     def test_uses_the_next_model_when_one_runs_out(self, client):
         good = SimpleNamespace(text=reply('Hi').model_dump_json())
         generate = client().models.generate_content
-        generate.side_effect = [errors.ClientError(429, {}), good]
-        self.assertEqual(mentor.ask(self.HI).message, 'Hi')
+        for problem in (errors.ServerError(503, {}), errors.ClientError(429, {})):
+            generate.reset_mock()
+            generate.side_effect = [problem, good]
+            self.assertEqual(mentor.ask(self.HI).message, 'Hi')
         self.assertEqual([c.kwargs['model'] for c in generate.call_args_list], ['first', 'second'])
         generate.side_effect = errors.ClientError(429, {})
         self.assertEqual(self.status(), 503)
 
     def test_problems_are_explained(self, client):
         generate = client().models.generate_content
-        for problem, status in ((errors.ClientError(400, {}), 503), (errors.ServerError(500, {}), 502)):
+        for problem, status in ((errors.ClientError(400, {}), 503), (errors.ServerError(500, {}), 503)):
             generate.side_effect = problem
             self.assertEqual(self.status(), status)
         generate.side_effect = None
