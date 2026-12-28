@@ -16,6 +16,21 @@ def env_list(name):
     return [item.strip() for item in os.getenv(name, '').split(',') if item.strip()]
 
 
+def secret(name, folder=Path('/etc/secrets')):
+    """An environment variable, or one of Render's secret files: a file named after it, or one that holds NAME=value."""
+    if value := os.getenv(name, '').strip():
+        return value
+    for file in sorted(f for f in folder.glob('*') if f.is_file()):
+        text = file.read_text(errors='ignore').strip()
+        for line in text.splitlines():
+            key, equals, value = line.partition('=')
+            if equals and key.strip() == name:
+                return value.strip().strip('"\'')
+        if name.split('_')[0] in file.name.upper() and text and len(text.split()) == 1:
+            return text
+    return ''
+
+
 # Render sets RENDER by itself. Debug pages show settings to strangers, so they stay off there whatever DEBUG says.
 ON_RENDER = os.getenv('RENDER') == 'true'
 DEBUG = os.getenv('DEBUG', 'False').lower() == 'true' and not ON_RENDER
@@ -143,9 +158,9 @@ SIMPLE_JWT = {
 # The website and the API share one address, so other sites need no access by default.
 CORS_ALLOWED_ORIGINS = env_list('CORS_ALLOWED_ORIGINS')
 
-GEMINI_API_KEY = os.getenv('GEMINI_API_KEY', '')
+GEMINI_API_KEY = secret('GEMINI_API_KEY')
 GEMINI_MODELS = [m.strip() for m in (os.getenv('GEMINI_MODELS') or 'gemini-3.8-flash,gemini-3.1-flash-lite').split(',')]
-ANTHROPIC_API_KEY = os.getenv('ANTHROPIC_API_KEY', '')
+ANTHROPIC_API_KEY = secret('ANTHROPIC_API_KEY')
 MENTOR_MODEL = os.getenv('MENTOR_MODEL') or 'claude-haiku-5-5'
 GOOGLE_CLIENT_ID = os.getenv('GOOGLE_CLIENT_ID', '')
 

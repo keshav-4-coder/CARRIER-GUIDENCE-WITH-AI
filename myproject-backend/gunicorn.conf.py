@@ -26,3 +26,5 @@ def on_starting(server):
         server.log.error('Cannot reach the database, so sign-in, chat and booking are off: %s', error)
     finally:
         connections.close_all()
+    if os.getenv('CHECK_AI') == '1':
+        call_command('check_ai')
